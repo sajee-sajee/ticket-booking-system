@@ -1,7 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { ValidationError } from '../errors/app-error.js';
 import type { EventService } from '../services/event-service.js';
+import { parseNumericId } from './params.js';
 
 const createEventSchema = z.object({
   eventCode: z.string().trim().min(1, 'Event code is required').max(40),
@@ -37,14 +37,6 @@ const searchQuerySchema = z.object({
   maxPrice: optionalNumberQuery,
   includePast: z.enum(['true', 'false']).optional(),
 });
-
-function parseIdParam(raw: string): number {
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id < 1) {
-    throw new ValidationError('Invalid numeric resource ID');
-  }
-  return id;
-}
 
 export function createEventRouter(
   eventService: EventService,
@@ -96,7 +88,7 @@ export function createEventRouter(
 
   router.put('/:id', requireAdmin, (req, res, next) => {
     try {
-      const id = parseIdParam(req.params.id);
+      const id = parseNumericId(req.params.id, 'event');
       const payload = updateEventSchema.parse(req.body);
       const event = eventService.update(id, payload);
       res.status(200).json({ event });
@@ -107,7 +99,7 @@ export function createEventRouter(
 
   router.delete('/:id', requireAdmin, (req, res, next) => {
     try {
-      const id = parseIdParam(req.params.id);
+      const id = parseNumericId(req.params.id, 'event');
       eventService.delete(id);
       res.status(200).json({ message: 'Event deleted successfully' });
     } catch (err) {
@@ -117,7 +109,7 @@ export function createEventRouter(
 
   router.post('/:id/add-seats', requireAdmin, (req, res, next) => {
     try {
-      const id = parseIdParam(req.params.id);
+      const id = parseNumericId(req.params.id, 'event');
       const { seats } = addSeatsSchema.parse(req.body);
       const event = eventService.addSeats(id, seats);
       res.status(200).json({ event });
