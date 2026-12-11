@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
+import type { BookingService } from '../services/booking-service.js';
 import type { EventService } from '../services/event-service.js';
 import { parseNumericId } from './params.js';
 
@@ -22,6 +23,10 @@ const addSeatsSchema = z.object({
   seats: z.number().int('Seats must be a whole number').min(1, 'Must add at least 1 seat'),
 });
 
+const bookTicketsSchema = z.object({
+  tickets: z.number().int('Tickets must be a whole number').min(1, 'Must book at least 1 ticket'),
+});
+
 const optionalNumberQuery = z.preprocess((value) => {
   if (value === undefined || value === '') return undefined;
   return Number(value);
@@ -40,6 +45,7 @@ const searchQuerySchema = z.object({
 
 export function createEventRouter(
   eventService: EventService,
+  bookingService: BookingService,
   authenticate: RequestHandler,
   requireAdmin: RequestHandler
 ): Router {
@@ -102,6 +108,17 @@ export function createEventRouter(
       const id = parseNumericId(req.params.id, 'event');
       eventService.delete(id);
       res.status(200).json({ message: 'Event deleted successfully' });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/:id/book', (req, res, next) => {
+    try {
+      const id = parseNumericId(req.params.id, 'event');
+      const { tickets } = bookTicketsSchema.parse(req.body);
+      const booking = bookingService.bookTickets(req.user!.sub, id, tickets);
+      res.status(201).json({ booking });
     } catch (err) {
       next(err);
     }
